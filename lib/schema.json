@@ -1,0 +1,78 @@
+{
+ "Budget": [
+  "ID",
+  "Month",
+  "Year",
+  "Quarter",
+  "Transaction Type",
+  "Category",
+  "DR/CR",
+  "Description",
+  "Amount",
+  "Bank",
+  "Notes"
+ ],
+ "Attributes": [
+  "Transaction Types",
+  null,
+  null,
+  null,
+  "Banks",
+  null,
+  "Status",
+  null,
+  "Investment Types"
+ ],
+ "Investments": [
+  "Investment Type",
+  "Type ID",
+  "Opening Balance",
+  "Monthly Contribution",
+  "Annual Return %",
+  "Target Amount",
+  "Duration (Years)"
+ ],
+ "Actuals": [
+  "ID",
+  "Date",
+  "Month",
+  "Year",
+  "Quarter",
+  "Transaction Type",
+  "Category",
+  "DR/CR",
+  "Description",
+  "Amount",
+  "Bank",
+  "Status",
+  "Notes"
+ ],
+ "InvestTracker": [
+  "ID",
+  "Date",
+  "Month",
+  "Year",
+  "Quarter",
+  "Investment Type",
+  "Instrument Name",
+  "Transaction Type",
+  "Units",
+  "Unit Cost",
+  "Amount",
+  "Notes",
+  "Bank",
+  "Linked Actual ID"
+ ],
+ "CashFlow": [
+  "ID",
+  "Date",
+  "Month",
+  "Year",
+  "Quarter",
+  "Account",
+  "To Account",
+  "Amount",
+  "Type",
+  "Notes"
+ ]
+}

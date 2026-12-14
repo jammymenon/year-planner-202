@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Planner" />
+  <title>Year Planner</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <!-- Sign in -->
+  <section id="login" class="login hidden">
+    <div class="login-card">
+      <img src="/icons/icon-192.png" alt="" width="72" height="72" />
+      <h1>Year Planner</h1>
+      <p>Sign in with your Google account to continue.</p>
+      <div id="gbtn"></div>
+      <p id="login-msg" class="msg"></p>
+    </div>
+  </section>
+
+  <!-- App -->
+  <div id="app" class="hidden">
+    <header class="top">
+      <h1 id="title">Add</h1>
+      <button id="logout" class="link" type="button">Sign out</button>
+    </header>
+
+    <main>
+      <!-- ADD -->
+      <section id="view-add" class="view">
+        <form id="f-add" class="card form" autocomplete="off">
+          <label class="amount-wrap">
+            <span>Amount (₹)</span>
+            <input name="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" required />
+          </label>
+          <label><span>Type</span><select name="type" required></select></label>
+          <div class="row2">
+            <label><span>Date</span><input name="date" type="date" required /></label>
+            <label><span>Bank</span><select name="bank"></select></label>
+          </div>
+          <label><span>Description</span><input name="description" type="text" placeholder="Optional" /></label>
+          <details>
+            <summary>More</summary>
+            <label><span>Status</span><select name="status"></select></label>
+            <label><span>Notes</span><input name="notes" type="text" /></label>
+          </details>
+          <button class="primary" type="submit">Save</button>
+        </form>
+        <h2 class="section">This month's entries</h2>
+        <ul id="add-list" class="list"></ul>
+      </section>
+
+      <!-- MONTH -->
+      <section id="view-month" class="view hidden">
+        <div class="month-nav">
+          <button type="button" data-step="-1" aria-label="Previous month">‹</button>
+          <strong id="month-label"></strong>
+          <button type="button" data-step="1" aria-label="Next month">›</button>
+        </div>
+        <div id="copy-budget" class="card hidden">
+          <p id="copy-text"></p>
+          <button id="copy-btn" class="primary" type="button"></button>
+        </div>
+        <div id="month-totals" class="tiles"></div>
+        <h2 class="section">Budget vs actual</h2>
+        <ul id="month-lines" class="list bars"></ul>
+        <h2 class="section">Year at a glance</h2>
+        <div class="card scroll-x"><table id="year-table" class="tbl"></table></div>
+      </section>
+
+      <!-- INVEST -->
+      <section id="view-invest" class="view hidden">
+        <div id="invest-cards"></div>
+        <details class="card">
+          <summary class="summary-btn">+ Add investment entry</summary>
+          <form id="f-invest" class="form" autocomplete="off">
+            <div class="row2">
+              <label><span>Type</span><select name="investType" required></select></label>
+              <label><span>Buy / Sell</span><select name="txnType"></select></label>
+            </div>
+            <label><span>Fund / instrument</span><input name="instrument" type="text" /></label>
+            <div class="row2">
+              <label><span>Units</span><input name="units" type="number" inputmode="decimal" step="any" /></label>
+              <label><span>Unit cost</span><input name="unitCost" type="number" inputmode="decimal" step="any" /></label>
+            </div>
+            <div class="row2">
+              <label><span>Amount (₹)</span><input name="amount" type="number" inputmode="decimal" step="0.01" placeholder="Units × cost" /></label>
+              <label><span>Date</span><input name="date" type="date" required /></label>
+            </div>
+            <label><span>Bank</span><select name="bank"></select></label>
+            <label><span>Notes</span><input name="notes" type="text" /></label>
+            <button class="primary" type="submit">Save</button>
+          </form>
+        </details>
+        <h2 class="section">Recent investment entries</h2>
+        <ul id="invest-list" class="list"></ul>
+      </section>
+
+      <!-- CASH -->
+      <section id="view-cash" class="view hidden">
+        <h2 class="section">Account balances</h2>
+        <ul id="cash-bal" class="list"></ul>
+        <p class="hint">Balance = cash-flow entries below + "Fully Paid" entries for that bank.</p>
+        <details class="card">
+          <summary class="summary-btn">+ Add transfer or adjustment</summary>
+          <form id="f-cash" class="form" autocomplete="off">
+            <div class="row2">
+              <label><span>Kind</span><select name="type"></select></label>
+              <label><span>Date</span><input name="date" type="date" required /></label>
+            </div>
+            <div class="row2">
+              <label><span>From account</span><select name="account" required></select></label>
+              <label class="to-acc"><span>To account</span><select name="toAccount"></select></label>
+            </div>
+            <label><span>Amount (₹)</span><input name="amount" type="number" inputmode="decimal" step="0.01" required /></label>
+            <label><span>Notes</span><input name="notes" type="text" /></label>
+            <button class="primary" type="submit">Save</button>
+          </form>
+        </details>
+        <h2 class="section">Recent cash flow</h2>
+        <ul id="cash-list" class="list"></ul>
+      </section>
+    </main>
+
+    <nav class="tabs">
+      <button type="button" data-view="add" class="active"><span class="ic">＋</span>Add</button>
+      <button type="button" data-view="month"><span class="ic">▦</span>Month</button>
+      <button type="button" data-view="invest"><span class="ic">↗</span>Invest</button>
+      <button type="button" data-view="cash"><span class="ic">⇄</span>Cash</button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
