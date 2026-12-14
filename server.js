@@ -77,7 +77,8 @@ app.use('/api', (req, res, next) => {
 const wrap = (fn) => (req, res) =>
   fn(req, res).catch((e) => {
     console.error(e);
-    res.status(e.status || 500).json({ error: e.publicMessage || 'Something went wrong talking to Google Sheets.' });
+    const x = db.explainError(e);
+    res.status(500).json({ error: `${x.problem} ${x.fix}` });
   });
 
 
@@ -113,7 +114,8 @@ async function start() {
     if (created.length) console.log('Created sheet tabs:', created.join(', '));
     else console.log('Google Sheet is ready.');
   } catch (e) {
-    console.error('Could not open the Google Sheet. Check SHEET_ID and that the sheet is shared with the service account.');
+    const x = db.explainError(e);
+    console.error('Could not open the Google Sheet:', x.problem, x.fix);
     console.error(e.message);
   }
   app.listen(PORT, () => console.log(`Year Planner running on port ${PORT}`));

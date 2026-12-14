@@ -1550,6 +1550,10 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
 
 <!-- Toast container -->
 <div id="toast-container"></div>
+<div id="setup-problem" style="display:none;position:fixed;top:0;left:0;right:0;z-index:2000;background:#C00000;color:#fff;padding:12px 16px;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.3)">
+  <b id="setup-problem-title"></b> <span id="setup-problem-fix"></span>
+  <button onclick="this.parentElement.style.display='none'" style="float:right;background:none;border:0;color:#fff;font-size:18px;line-height:1">×</button>
+</div>
 <button id="menu-btn" type="button" aria-label="Menu" onclick="document.body.classList.toggle('menu-open')"><i class="bi bi-list"></i></button>
 <div id="sidebar-backdrop" onclick="document.body.classList.remove('menu-open')"></div>
 
@@ -1705,7 +1709,19 @@ function toast(msg, type = "success") {
 // INIT & DROPDOWNS
 // ═══════════════════════════════════════════════════════════════════════════════
 async function init() {
-  attrs = await api("GET", "/api/attributes");
+  // Check the Google Sheet can be read; if not, say exactly what to fix.
+  try {
+    const st = await api("GET", "/api/status");
+    if (!st.ok) showSetupProblem(st.problem, st.fix);
+    else if (st.warnings && st.warnings.length) showSetupProblem("Check your Google Sheet:", st.warnings.join(" "));
+  } catch (e) { showSetupProblem("The app could not start.", e.message); }
+  try {
+    attrs = await api("GET", "/api/attributes");
+  } catch (e) {
+    toast(e.message, "error");
+    const y = new Date().getFullYear();
+    attrs = { transaction_types: [], banks: [], statuses: [], invest_types: [], years: Array.from({ length: y - 2019 + 5 }, (_, i) => 2020 + i) };
+  }
   populateAllDropdowns();
   loadDashboard();
 
@@ -3335,6 +3351,11 @@ if (window.innerWidth < 900) {
 init();
 
 // ── Added for the web version ────────────────────────────────────────────────
+function showSetupProblem(title, fix) {
+  $("setup-problem-title").textContent = title || "";
+  $("setup-problem-fix").textContent = fix || "";
+  $("setup-problem").style.display = "block";
+}
 async function signOut() {
   await fetch("/auth/logout", { method: "POST" });
   location.href = "/login";
