@@ -5,15 +5,21 @@
   "description": "Personal 2027 expense tracker. Node.js app with a Google Sheet as the database.",
   "main": "server.js",
   "type": "commonjs",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
     "check": "node scripts/check.js"
   },
   "dependencies": {
+    "bootstrap": "5.3.2",
+    "bootstrap-icons": "1.11.3",
+    "chart.js": "4.4.2",
     "cookie-session": "^2.1.0",
     "express": "^4.21.2",
     "google-auth-library": "^9.15.0",
-    "googleapis": "^144.0.0"
+    "googleapis": "^144.0.0",
+    "xlsx": "0.18.5"
   }
 }

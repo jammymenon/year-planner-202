@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#1F4E79" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Planner" />
+  <title>Quick Add · Finance</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+
+  <!-- App -->
+  <div id="app">
+    <header class="top">
+      <h1 id="title">Add</h1>
+      <a class="link" href="/">Full dashboard ›</a>
+    </header>
+
+    <main>
+      <!-- ADD -->
+      <section id="view-add" class="view">
+        <form id="f-add" class="card form" autocomplete="off">
+          <label class="amount-wrap">
+            <span>Amount (₹)</span>
+            <input name="amount" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" required />
+          </label>
+          <label><span>Type</span><select name="transaction_type" required></select></label>
+          <div class="row2">
+            <label><span>Date</span><input name="date" type="date" required /></label>
+            <label><span>Bank</span><select name="bank"></select></label>
+          </div>
+          <label><span>Description</span><input name="description" type="text" placeholder="Optional" /></label>
+          <details>
+            <summary>More</summary>
+            <label><span>Status</span><select name="status"></select></label>
+            <label><span>Notes</span><input name="notes" type="text" /></label>
+          </details>
+          <button class="primary" type="submit">Save</button>
+        </form>
+        <h2 class="section">This month's entries</h2>
+        <ul id="add-list" class="list"></ul>
+      </section>
+
+      <!-- MONTH -->
+      <section id="view-month" class="view hidden">
+        <div class="month-nav">
+          <button type="button" data-step="-1" aria-label="Previous month">‹</button>
+          <strong id="month-label"></strong>
+          <button type="button" data-step="1" aria-label="Next month">›</button>
+        </div>
+        <div id="copy-budget" class="card hidden">
+          <p id="copy-text"></p>
+          <button id="copy-btn" class="primary" type="button"></button>
+        </div>
+        <div id="month-totals" class="tiles"></div>
+        <h2 class="section">Budget vs actual</h2>
+        <ul id="month-lines" class="list bars"></ul>
+        <h2 class="section">Year at a glance</h2>
+        <div class="card scroll-x"><table id="year-table" class="tbl"></table></div>
+      </section>
+    </main>
+
+    <nav class="tabs">
+      <button type="button" data-view="add" class="active"><span class="ic">＋</span>Add</button>
+      <button type="button" data-view="month"><span class="ic">▦</span>Month</button>
+      <a href="/"><span class="ic">◧</span>Dashboard</a>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/quick.js"></script>
+</body>
+</html>

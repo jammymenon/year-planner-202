@@ -20,7 +20,7 @@ async function api(path, opts = {}) {
     credentials: 'same-origin',
   });
   if (res.status === 401) {
-    showLogin();
+    location.href = '/login';
     throw new Error('Please sign in.');
   }
   const data = await res.json().catch(() => ({}));
@@ -41,59 +41,19 @@ function options(sel, items, { blank } = {}) {
     items.map((i) => (typeof i === 'string' ? `<option>${esc(i)}</option>` : `<option value="${esc(i.value)}">${esc(i.label)}</option>`)).join('');
 }
 
-// ---------- Sign in ----------
-async function showLogin() {
-  $('#app').classList.add('hidden');
-  $('#login').classList.remove('hidden');
-  const { clientId } = await fetch('/api/public-config').then((r) => r.json());
-  if (!clientId) {
-    $('#login-msg').textContent = 'Google sign-in is not set up yet (GOOGLE_CLIENT_ID missing).';
-    return;
-  }
-  const init = () => {
-    google.accounts.id.initialize({ client_id: clientId, callback: onCredential, auto_select: true });
-    google.accounts.id.renderButton($('#gbtn'), { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with' });
-    google.accounts.id.prompt();
-  };
-  if (window.google?.accounts?.id) init();
-  else window.addEventListener('load', init, { once: true });
-}
-
-async function onCredential(resp) {
-  $('#login-msg').textContent = '';
-  try {
-    const r = await fetch('/auth/google', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential: resp.credential }),
-    });
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error);
-    startApp();
-  } catch (e) {
-    $('#login-msg').textContent = e.message || 'Sign-in failed.';
-  }
-}
-
-$('#logout').addEventListener('click', async () => {
-  await fetch('/auth/logout', { method: 'POST' });
-  window.google?.accounts?.id?.disableAutoSelect();
-  showLogin();
-});
-
 // ---------- Navigation ----------
-const TITLES = { add: 'Add expense', month: 'Monthly view', invest: 'Investments', cash: 'Cash flow' };
+const TITLES = { add: 'Add expense', month: 'Monthly view' };
 function go(view) {
   state.view = view;
   $$('.view').forEach((v) => v.classList.toggle('hidden', v.id !== 'view-' + view));
-  $$('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+  $$('.tabs button[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
   $('#title').textContent = TITLES[view];
   refresh();
 }
-$$('.tabs button').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
+$$('.tabs button[data-view]').forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
 
 function refresh() {
-  const run = { add: loadAddList, month: loadMonth, invest: loadInvest, cash: loadCash }[state.view];
+  const run = { add: loadAddList, month: loadMonth }[state.view];
   run().catch((e) => toast(e.message, true));
 }
 
@@ -101,37 +61,21 @@ function refresh() {
 function fillForms() {
   const m = state.meta;
   const byCat = {};
-  m.types.forEach((t) => (byCat[t.category || 'Other'] ||= []).push(t));
+  m.transaction_types.forEach((t) => (byCat[t.category || 'Other'] ||= []).push(t));
   // Expenses first, since they are entered most often.
   const order = Object.keys(byCat).sort((a, b) => (a === 'Expense' ? -1 : b === 'Expense' ? 1 : a.localeCompare(b)));
-  $('#f-add [name=type]').innerHTML =
+  $('#f-add [name=transaction_type]').innerHTML =
     '<option value="">Choose…</option>' +
     order
-      .map((c) => `<optgroup label="${esc(c)}">${byCat[c].map((t) => `<option value="${esc(t.type)}">${esc(t.type.replace(/^\d+\.\s*/, ''))}${t.drcr === 'CR' ? ' (in)' : ''}</option>`).join('')}</optgroup>`)
+      .map((c) => `<optgroup label="${esc(c)}">${byCat[c].map((t) => `<option value="${esc(t.name)}">${esc(t.name.replace(/^\d+\.\s*/, ''))}${t.dr_cr === 'CR' ? ' (in)' : ''}</option>`).join('')}</optgroup>`)
       .join('');
   options($('#f-add [name=bank]'), m.banks, { blank: '—' });
   options($('#f-add [name=status]'), m.statuses);
   $('#f-add [name=status]').value = m.statuses.includes('Fully Paid') ? 'Fully Paid' : m.statuses[0];
-
-  options($('#f-invest [name=investType]'), m.investTypes);
-  options($('#f-invest [name=txnType]'), m.investTxnTypes);
-  options($('#f-invest [name=bank]'), m.banks, { blank: '—' });
-
-  options($('#f-cash [name=type]'), m.cashTypes);
-  $('#f-cash [name=type]').value = 'Transfer';
-  options($('#f-cash [name=account]'), m.banks);
-  options($('#f-cash [name=toAccount]'), m.banks, { blank: '—' });
-
   $$('input[type=date]').forEach((i) => (i.value = today()));
-
-  // Remember last bank used.
   const lastBank = localStorage.getItem('lastBank');
   if (lastBank) $('#f-add [name=bank]').value = lastBank;
 }
-
-$('#f-cash [name=type]').addEventListener('change', (e) => {
-  $('.to-acc').classList.toggle('hidden', e.target.value !== 'Transfer');
-});
 
 function formData(form) {
   return Object.fromEntries(new FormData(form).entries());
@@ -163,14 +107,6 @@ $('#f-add').addEventListener('submit', (e) => {
     f.amount.focus();
   });
 });
-$('#f-invest').addEventListener('submit', (e) => {
-  e.preventDefault();
-  submit(e.target, '/api/invest', () => ['instrument', 'units', 'unitCost', 'amount', 'notes'].forEach((n) => (e.target[n].value = '')));
-});
-$('#f-cash').addEventListener('submit', (e) => {
-  e.preventDefault();
-  submit(e.target, '/api/cashflow', () => ['amount', 'notes'].forEach((n) => (e.target[n].value = '')));
-});
 
 async function del(kind, id) {
   if (!confirm('Delete this entry?')) return;
@@ -193,6 +129,7 @@ const delBtn = (kind, id) => `<button class="x" data-del="${kind}" data-id="${es
 async function loadAddList() {
   const now = new Date();
   const rows = await api(`/api/actuals?year=${now.getFullYear()}&month=${now.getMonth() + 1}`);
+  rows.sort((a, b) => String(b.Date).localeCompare(String(a.Date)) || Number(b.ID) - Number(a.ID));
   $('#add-list').innerHTML = rows.length
     ? rows
         .map(
@@ -274,64 +211,10 @@ async function loadMonth() {
     '</tbody>';
 }
 
-// ---------- Invest view ----------
-async function loadInvest() {
-  const v = await api('/api/investments');
-  $('#invest-cards').innerHTML =
-    `<div class="tiles">
-      <div class="tile"><small>Starting balance</small><b>${money(v.total.opening)}</b></div>
-      <div class="tile"><small>Monthly SIPs</small><b>${money(v.total.monthly)}</b></div>
-      <div class="tile"><small>Tracked this year</small><b>${money(v.total.tracked)}</b></div>
-    </div>` +
-    v.types
-      .map(
-        (t) => `<div class="card inv">
-        <div class="line-top"><b>${esc(t.name)}</b><span>${money(t.opening + t.tracked)}</span></div>
-        <small>Start ${money(t.opening)} · ${money(t.monthly)}/month · ${t.rate}% p.a.</small>
-        <small>Tracked: ${money(t.tracked)} (${t.entries} entries)</small>
-        <small>Projected in ${t.years} yrs: <b>${money(t.projected)}</b></small>
-      </div>`
-      )
-      .join('');
-  $('#invest-list').innerHTML = v.recent.length
-    ? v.recent
-        .map(
-          (r) => `<li><div class="grow"><div>${esc(r['Investment Type'])} · ${esc(r['Transaction Type'])}</div>
-          <small>${esc(r.Date)}${r['Instrument Name'] ? ' · ' + esc(r['Instrument Name']) : ''}${r.Units ? ' · ' + esc(r.Units) + ' units' : ''}</small></div>
-          <div class="amt ${r['Transaction Type'] === 'Sell' ? 'pos' : ''}">${money(r.Amount)}</div>${delBtn('invest', r.ID)}</li>`
-        )
-        .join('')
-    : '<li class="empty">No investment entries yet.</li>';
-}
-
-// ---------- Cash view ----------
-async function loadCash() {
-  const v = await api('/api/cashflow');
-  $('#cash-bal').innerHTML = v.balances.length
-    ? v.balances.map((b) => `<li><div class="grow">${esc(b.account)}</div><div class="amt ${b.balance < 0 ? 'neg' : 'pos'}">${money(b.balance)}</div></li>`).join('')
-    : '<li class="empty">Add an opening balance for each account to start.</li>';
-  $('#cash-list').innerHTML = v.recent.length
-    ? v.recent
-        .map(
-          (r) => `<li><div class="grow"><div>${esc(r.Type)}: ${esc(r.Account)}${r['To Account'] ? ' → ' + esc(r['To Account']) : ''}</div>
-          <small>${esc(r.Date)}${r.Notes ? ' · ' + esc(r.Notes) : ''}</small></div>
-          <div class="amt">${money(r.Amount)}</div>${delBtn('cashflow', r.ID)}</li>`
-        )
-        .join('')
-    : '<li class="empty">No cash-flow entries yet.</li>';
-}
-
 // ---------- Start ----------
 async function startApp() {
   try {
-    await api('/api/me');
-  } catch {
-    return; // showLogin already called
-  }
-  $('#login').classList.add('hidden');
-  $('#app').classList.remove('hidden');
-  try {
-    state.meta = await api('/api/meta');
+    state.meta = await api('/api/attributes');
     fillForms();
   } catch (e) {
     toast(e.message, true);

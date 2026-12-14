@@ -1,15 +1,26 @@
-# Year Planner
+# Finance Dashboard (web version)
 
-A personal expense tracker you can use on your phone. Your data lives in a Google Sheet in your own Google Drive; this small Node.js app reads and writes it.
+A personal finance tracker you can use on your phone or computer. It is the web version of the earlier Python/Excel dashboard. Your data lives in a Google Sheet in your own Google Drive, and this Node.js app reads and writes it.
 
-**Screens:** Add (quick expense entry) · Month (budget vs actual, plus a year table) · Invest · Cash (bank balances and transfers).
+**Full dashboard (`/`)** has the same sections and features as the Python version:
+- **Dashboard:** KPI cards, actual vs budget bars, spend donut, and a savings trend, with MoM, QoQ and YoY views
+- **Actuals** and **Budget:** filters, add, edit, delete, bulk delete, sorting, Excel upload/template and batch entry
+- **Planning:** recurring entries across a month range
+- **Reconciliation:** money position, category cards, credit-card spend, variance table and a detail view
+- **Investment Forecast:** 10/20/30-year horizons, maturity view and a growth chart. Inputs save to the sheet automatically
+- **Investment Tracker:** portfolio by type and by instrument, optional linked Actuals entry, and sync to forecast
+- **Cash Flow:** bank balances, projected balances and transfers
 
-**Multi-year:** use the ‹ › arrows on the Month screen to move between months and years. When a new year has no budget, the app offers a button to copy last year's budget into it. Edit the amounts afterwards in the Google Sheet.
+On a phone, the sidebar becomes a ☰ menu.
+
+**Quick Add (`/quick`)** is a simple phone screen for adding an expense in a few taps, plus a monthly budget vs actual view.
+
+**Multi-year:** every screen has a year filter. To start a new year's budget, use **Budget → Copy Year** (or the button on Quick Add's month view). It copies one year's budget lines into another year.
 
 ## How it fits together
 
 ```
-Phone (browser / home-screen app) ──► Node.js app on Render ──► Google Sheet in your Drive
+Phone or PC browser ──► Node.js app on Render ──► Google Sheet in your Drive
 ```
 
 - Sign-in: "Sign in with Google", allowed only for the email in `ALLOWED_EMAIL`.
