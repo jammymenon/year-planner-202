@@ -1718,7 +1718,7 @@ async function init() {
   try {
     attrs = await api("GET", "/api/attributes");
   } catch (e) {
-    toast(e.message, "error");
+    showSetupProblem("Could not load your transaction types and banks.", e.message);
     const y = new Date().getFullYear();
     attrs = { transaction_types: [], banks: [], statuses: [], invest_types: [], years: Array.from({ length: y - 2019 + 5 }, (_, i) => 2020 + i) };
   }
@@ -3260,9 +3260,9 @@ async function saveBudget() {
 // are reflected in all dropdowns without restarting the server.
 async function refreshAttributes() {
   try {
-    attrs = await api("GET", "/api/attributes");
-    populateAllDropdowns();
-  } catch (e) { /* silent */ }
+    const a = await api("GET", "/api/attributes");
+    if (a && a.transaction_types && a.transaction_types.length) { attrs = a; populateAllDropdowns(); }
+  } catch (e) { /* keep the lists we already have */ }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
