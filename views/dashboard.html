@@ -367,6 +367,9 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
     <button class="nav-item" onclick="showSection('cashflow')" id="nav-cashflow">
       <i class="bi bi-bank"></i> Cash Flow
     </button>
+    <button class="nav-item" onclick="showSection('savings')" id="nav-savings">
+      <i class="bi bi-piggy-bank"></i> Savings Loan
+    </button>
   </nav>
   <nav class="sidebar-nav" style="flex:0;border-top:1px solid rgba(255,255,255,.12)">
     <a class="nav-item nav-link-item" href="/quick"><i class="bi bi-phone"></i> Quick Add (phone)</a>
@@ -377,6 +380,48 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
 
 <!-- ═══════════════════════ MAIN CONTENT ═════════════════════════════════════ -->
 <div id="content">
+
+<!-- ──────────────────────── SAVINGS LOAN ───────────────────────────────────── -->
+<div id="section-savings" class="section">
+  <div class="page-header">
+    <h4><i class="bi bi-piggy-bank me-2" style="color:#7B3FA0"></i>Savings Loan</h4>
+    <div class="d-flex align-items-center gap-2">
+      <select id="sl-year" class="form-select form-select-sm" style="width:110px" onchange="loadSavings()"></select>
+    </div>
+  </div>
+  <div class="page-body">
+    <div id="sl-help" class="alert alert-light border" style="font-size:13px">
+      Treat your savings as a loan to yourself. Add entries in <b>Actuals</b> or <b>Quick Add</b> with these types:
+      <b>Savings Opening Balance</b> (once, e.g. 1 Jan), <b>Borrow from Savings</b> when you dip into it,
+      and <b>Repay Savings</b> when you put it back. These are not counted as income or expense.
+      Each year starts from the previous year's closing figures.
+    </div>
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md"><div class="kpi-card" style="border-color:#1F4E79">
+        <div class="kpi-label">Opening fund</div><div class="kpi-value" id="sl-open">—</div>
+        <div class="kpi-sub" id="sl-open-owed"></div></div></div>
+      <div class="col-6 col-md"><div class="kpi-card" style="border-color:#C00000">
+        <div class="kpi-label">Borrowed this year</div><div class="kpi-value" id="sl-borrowed">—</div></div></div>
+      <div class="col-6 col-md"><div class="kpi-card" style="border-color:#2E8B57">
+        <div class="kpi-label">Repaid this year</div><div class="kpi-value" id="sl-repaid">—</div></div></div>
+      <div class="col-6 col-md"><div class="kpi-card" style="border-color:#ED7D31">
+        <div class="kpi-label">You owe the fund</div><div class="kpi-value" id="sl-owed">—</div></div></div>
+      <div class="col-12 col-md"><div class="kpi-card" style="border-color:#7B3FA0">
+        <div class="kpi-label">Fund balance now</div><div class="kpi-value" id="sl-fund">—</div>
+        <div class="kpi-sub">Opening − borrowed + repaid</div></div></div>
+    </div>
+    <div class="data-table mb-4"><div class="table-responsive">
+      <table><thead><tr><th>Month</th><th class="text-end">Opening fund</th><th class="text-end">Borrowed</th>
+        <th class="text-end">Repaid</th><th class="text-end">Closing fund</th><th class="text-end">You owe</th></tr></thead>
+        <tbody id="sl-months"></tbody></table>
+    </div></div>
+    <h6 class="mb-2">Entries this year</h6>
+    <div class="data-table"><div class="table-responsive">
+      <table><thead><tr><th>Date</th><th>Type</th><th class="text-end">Amount</th><th>Bank</th><th>Description</th></tr></thead>
+        <tbody id="sl-entries"></tbody></table>
+    </div></div>
+  </div>
+</div>
 
 <!-- ──────────────────────── DASHBOARD ──────────────────────────────────────── -->
 <div id="section-dashboard" class="section active">
@@ -1661,6 +1706,7 @@ function renderStatusBadges(breakdown) {
 // totalCols  – total number of columns in the table (for colspan)
 // amtColIdx  – 0-based index of the Amount column (label spans up to that col)
 function tableTotalsFooter(rows, totalCols, amtColIdx) {
+  rows = rows.filter(r => r.Category !== "Savings Loan"); // borrowing/repaying savings is not income or spend
   const crSum = rows.filter(r => (r["DR/CR"] || "").toUpperCase() === "CR")
                     .reduce((s, r) => s + parseFloat(r.Amount || 0), 0);
   const drSum = rows.filter(r => (r["DR/CR"] || "").toUpperCase() === "DR")
@@ -3286,6 +3332,35 @@ function showSection(name) {
   if (name === "reconciliation")  loadReconciliation();
   if (name === "tracker")         { loadTracker(); loadTrackerPortfolio(); }
   if (name === "cashflow")        loadCashFlow();
+  if (name === "savings")         loadSavings();
+}
+
+// ── Savings loan ──────────────────────────────────────────────────────────────
+async function loadSavings() {
+  const sel = $("sl-year");
+  if (!sel.options.length) {
+    populateSelect("sl-year", (attrs.years || []).map(y => ({v:y, l:y})), false);
+    sel.value = new Date().getFullYear();
+  }
+  try {
+    const d = await api("GET", `/api/savings-loan?year=${sel.value || new Date().getFullYear()}`);
+    const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    const KIND = {borrow:"Borrow", repay:"Repay", opening:"Opening balance", owedOpening:"Opening owed"};
+    $("sl-open").textContent = INR_SIGNED(d.openingFund);
+    $("sl-open-owed").textContent = d.openingOwed ? `Already owed: ${INR_SIGNED(d.openingOwed)}` : "Start of year";
+    $("sl-borrowed").textContent = INR(d.borrowed);
+    $("sl-repaid").textContent = INR(d.repaid);
+    $("sl-owed").innerHTML = `<span style="color:${d.closingOwed > 0 ? "#C00000" : "#155724"}">${INR_SIGNED(d.closingOwed)}</span>`;
+    $("sl-fund").textContent = INR_SIGNED(d.closingFund);
+    $("sl-months").innerHTML = d.months.map(m => `<tr${m.borrowed || m.repaid ? "" : ' style="color:#999"'}>
+      <td>${MON[m.month-1]}</td><td class="text-end">${INR_SIGNED(m.openingFund)}</td>
+      <td class="text-end">${m.borrowed ? INR(m.borrowed) : "—"}</td><td class="text-end">${m.repaid ? INR(m.repaid) : "—"}</td>
+      <td class="text-end">${INR_SIGNED(m.closingFund)}</td><td class="text-end">${INR_SIGNED(m.closingOwed)}</td></tr>`).join("");
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    $("sl-entries").innerHTML = d.entries.length ? d.entries.map(e => `<tr><td>${esc(e.date)}</td><td>${KIND[e.kind]}</td>
+      <td class="text-end">${INR(e.amount)}</td><td>${esc(e.bank)}</td><td>${esc(e.description)}</td></tr>`).join("")
+      : `<tr><td colspan="5" class="text-muted">No savings-loan entries in ${d.year}.</td></tr>`;
+  } catch (e) { toast(e.message, "error"); }
 }
 
 // Populate year filter for reconciliation from attrs
