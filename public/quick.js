@@ -169,10 +169,12 @@ $('#copy-btn').addEventListener('click', async () => {
 
 async function loadMonth() {
   $('#month-label').textContent = `${MONTHS[state.month - 1]} ${state.year}`;
-  const [m, y] = await Promise.all([
+  const [m, y, sl] = await Promise.all([
     api(`/api/month?year=${state.year}&month=${state.month}`),
     api(`/api/year?year=${state.year}`),
+    api(`/api/savings-loan?year=${state.year}`).catch(() => null),
   ]);
+  renderSavings(sl);
   const hasBudget = y.months.some((r) => r.incomeBudget || r.outBudget);
   $('#copy-budget').classList.toggle('hidden', hasBudget);
   if (!hasBudget) {
@@ -209,6 +211,18 @@ async function loadMonth() {
       )
       .join('') +
     '</tbody>';
+}
+
+// Savings treated as a loan to yourself: what you owe it and what's left, for the month shown.
+function renderSavings(sl) {
+  const box = $('#savings');
+  box.classList.toggle('hidden', !sl || !sl.hasData);
+  if (!sl || !sl.hasData) return;
+  const r = sl.months[state.month - 1];
+  $('#savings-tiles').innerHTML =
+    `<div class="tile"><small>Borrowed</small><b class="neg">${money(r.borrowed)}</b><small>${state.year}: ${money(sl.borrowed)}</small></div>` +
+    `<div class="tile"><small>Repaid</small><b class="pos">${money(r.repaid)}</b><small>${state.year}: ${money(sl.repaid)}</small></div>` +
+    `<div class="tile"><small>You owe</small><b class="${r.closingOwed > 0 ? 'neg' : 'pos'}">${money(r.closingOwed)}</b><small>Fund ${money(r.closingFund)}</small></div>`;
 }
 
 // ---------- Start ----------

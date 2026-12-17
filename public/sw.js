@@ -1,5 +1,5 @@
 // Keeps the app shell available so it opens fast; data always comes fresh from the server.
-const CACHE = 'planner-v2';
+const CACHE = 'planner-v3';
 const SHELL = ['/styles.css', '/quick.js', '/login.js', '/manifest.json', '/icons/icon-192.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));

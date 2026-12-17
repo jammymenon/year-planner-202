@@ -93,3 +93,17 @@ Then open <http://localhost:3000>.
 - **Budget vs actual:** for each month, totals per transaction type. `Cancelled` entries are ignored.
 - **Bank balance:** cash-flow entries (opening balances, transfers, adjustments) plus `Fully Paid` actuals for that bank (income adds, spending subtracts).
 - **Investment projection:** opening balance plus monthly contribution, growing at the annual return % over the duration set in the `Investments` tab.
+
+## Savings loan (borrowing from your own savings)
+
+When spending runs over income and you dip into savings, the app treats it as a loan to yourself.
+On start-up it adds these types to the Attributes tab (category **Savings Loan**):
+
+- **Savings Opening Balance**: add once (e.g. dated 1 Jan) with what's in your savings fund.
+- **Savings Opening Owed**: optional, if you already owe the fund something.
+- **Borrow from Savings**: when you take money out.
+- **Repay Savings**: when you put it back.
+
+These are not counted as income or expense, so budget vs actual stays honest. The dashboard's
+**Savings Loan** page shows opening fund, borrowed, repaid, what you owe and the fund balance,
+month by month. Each year starts from the previous year's closing figures automatically.
