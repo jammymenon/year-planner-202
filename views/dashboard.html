@@ -393,7 +393,8 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
     <div id="sl-help" class="alert alert-light border" style="font-size:13px">
       Treat your savings as a loan to yourself. Add entries in <b>Actuals</b> or <b>Quick Add</b> with these types:
       <b>Savings Opening Balance</b> (once, e.g. 1 Jan), <b>Borrow from Savings</b> when you dip into it,
-      and <b>Repay Savings</b> when you put it back. These are not counted as income or expense.
+      and <b>Repay Savings</b> when you put it back. These are not counted as income or expense,
+      but they do change the money left over for that month: borrowing adds to it and repaying reduces it.
       Each year starts from the previous year's closing figures.
     </div>
     <div class="row g-3 mb-4">
@@ -411,13 +412,13 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
         <div class="kpi-sub">Opening − borrowed + repaid</div></div></div>
     </div>
     <div class="data-table mb-4"><div class="table-responsive">
-      <table><thead><tr><th>Month</th><th class="text-end">Opening fund</th><th class="text-end">Borrowed</th>
+      <table data-xl="By month"><thead><tr><th>Month</th><th class="text-end">Opening fund</th><th class="text-end">Borrowed</th>
         <th class="text-end">Repaid</th><th class="text-end">Closing fund</th><th class="text-end">You owe</th></tr></thead>
         <tbody id="sl-months"></tbody></table>
     </div></div>
     <h6 class="mb-2">Entries this year</h6>
     <div class="data-table"><div class="table-responsive">
-      <table><thead><tr><th>Date</th><th>Type</th><th class="text-end">Amount</th><th>Bank</th><th>Description</th></tr></thead>
+      <table data-xl="Entries"><thead><tr><th>Date</th><th>Type</th><th class="text-end">Amount</th><th>Bank</th><th>Description</th></tr></thead>
         <tbody id="sl-entries"></tbody></table>
     </div></div>
   </div>
@@ -755,11 +756,12 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
           <div class="mp-block-label">Total Income</div>
           <div class="mp-block-val" id="mp-income-val">₹0</div>
           <div class="mp-block-bud">Budget: <span id="mp-income-bud">₹0</span></div>
+          <div class="mp-block-var" style="font-size:10px;color:var(--muted);margin-top:4px" id="mp-income-detail"></div>
         </div>
         <div class="mp-op">−</div>
         <!-- Outflows block -->
         <div class="mp-block">
-          <div class="mp-block-label">Expense + Loan + Investment</div>
+          <div class="mp-block-label">Expense + Loan + Investment + Savings repay</div>
           <div class="mp-block-val" id="mp-outflow-val">₹0</div>
           <div class="mp-block-bud">Budget: <span id="mp-outflow-bud">₹0</span></div>
           <div class="mp-block-var" style="font-size:10px;color:var(--muted);margin-top:4px" id="mp-outflow-detail"></div>
@@ -1613,6 +1615,7 @@ let currentSection = "dashboard";
 
 // ── Row caches (for sort re-renders without re-fetching) ──────────────────────
 let _actualsRows = [], _budgetRows = [], _reconRows = [], _trackerRows = [], _cfRows = [];
+let _dashData = null, _reconData = null, _slData = null, _cfSummary = null;
 
 // ── Sort state ────────────────────────────────────────────────────────────────
 const _sort = {
@@ -1706,12 +1709,15 @@ function renderStatusBadges(breakdown) {
 // totalCols  – total number of columns in the table (for colspan)
 // amtColIdx  – 0-based index of the Amount column (label spans up to that col)
 function tableTotalsFooter(rows, totalCols, amtColIdx) {
-  rows = rows.filter(r => r.Category !== "Savings Loan"); // borrowing/repaying savings is not income or spend
+  // Borrowing/repaying savings is not income or spend, but it does change the money left over.
+  const slRows = rows.filter(r => isSavingsLoanRow(r) && r.Status !== "Cancelled");
+  const slNet = slRows.reduce((s, r) => s + savingsEffect(r), 0);
+  rows = rows.filter(r => !isSavingsLoanRow(r));
   const crSum = rows.filter(r => (r["DR/CR"] || "").toUpperCase() === "CR")
                     .reduce((s, r) => s + parseFloat(r.Amount || 0), 0);
   const drSum = rows.filter(r => (r["DR/CR"] || "").toUpperCase() === "DR")
                     .reduce((s, r) => s + parseFloat(r.Amount || 0), 0);
-  const net   = crSum - drSum;
+  const net   = crSum - drSum + slNet;
   const netBg = net >= 0 ? "#1F4E79" : "#7B0000";
 
   const labelCols  = amtColIdx;          // columns before Amount → label cell
@@ -1727,7 +1733,22 @@ function tableTotalsFooter(rows, totalCols, amtColIdx) {
   return `<tr><td colspan="${totalCols}" style="padding:0"></td></tr>
     ${row("#EBF5EB","#155724","Total Income (CR)", crSum)}
     ${row("#FFF5F5","#7B0000","Total Outflows (DR)", drSum)}
+    ${slRows.length ? row("#F5EEF8","#5B2C6F", slNet >= 0 ? "Savings Loan (borrowed − repaid) +" : "Savings Loan (borrowed − repaid) −", Math.abs(slNet)) : ""}
     ${row(netBg,"#fff", net >= 0 ? "Net Position ▲" : "Net Position ▼", Math.abs(net))}`;
+}
+
+// Savings-loan rows: "Borrow from Savings" adds to money left over, "Repay Savings" reduces it.
+function savingsKind(tt) {
+  const n = String(tt || "").replace(/^\s*\d+(\.\d+)?\.?\s*/, "").trim().toLowerCase();
+  if (n === "borrow from savings") return "borrow";
+  if (n === "repay savings") return "repay";
+  if (n === "savings opening balance" || n === "savings opening owed") return "opening";
+  return null;
+}
+function isSavingsLoanRow(r) { return r.Category === "Savings Loan" || !!savingsKind(r["Transaction Type"]); }
+function savingsEffect(r) {
+  const k = savingsKind(r["Transaction Type"]);
+  return k === "borrow" ? parseFloat(r.Amount || 0) : k === "repay" ? -parseFloat(r.Amount || 0) : 0;
 }
 
 async function api(method, url, body) {
@@ -1814,6 +1835,7 @@ async function loadDashboard() {
   if (year) url += `&year=${year}`;
   if (cat)  url += `&category=${cat}`;
   const data = await api("GET", url);
+  _dashData = data;
   renderKPIs(data.summary);
   renderBarChart(data);
   renderDonutChart(data.breakdown);
@@ -1841,7 +1863,9 @@ function renderKPIs(s) {
   $("kpi-income-sub").innerHTML  = varLabel(iVar, false);
   $("kpi-expense-sub").innerHTML = varLabel(eVar, true);   // over budget = bad
   $("kpi-invest-sub").innerHTML  = varLabel(invVar, false);
-  $("kpi-savings-sub").textContent = sav >= 0 ? "Surplus" : "Deficit";
+  const slNet = (s.savings_borrowed || 0) - (s.savings_repaid || 0);
+  $("kpi-savings-sub").textContent = (sav >= 0 ? "Surplus" : "Deficit") +
+    (slNet ? ` · incl. savings loan ${slNet > 0 ? "+" : ""}${INR_SIGNED(slNet)}` : "");
 }
 
 function renderBarChart(data) {
@@ -1909,7 +1933,8 @@ function renderLineChart(data) {
   const periods = data.periods;
   if (!periods.length) return;
   const netSavings = periods.map((_, i) =>
-    (data.actuals.Income[i]||0) - (data.actuals.Expense[i]||0) - (data.actuals.Loan[i]||0));
+    (data.actuals.Income[i]||0) - (data.actuals.Expense[i]||0) - (data.actuals.Loan[i]||0)
+    + ((data.savings_loan && data.savings_loan.actual[i]) || 0));
 
   charts.line = new Chart(ctx, {
     type: "line",
@@ -2877,22 +2902,26 @@ async function loadReconciliation() {
   if (cat) url += `category=${cat}&`;
   if (bnk) url += `bank=${encodeURIComponent(bnk)}`;
   const data = await api("GET", url);
+  _reconData = data;
   const catTotals = data.category_totals || {};
   _reconRows = data.rows || [];
-  renderMoneyPosition(catTotals, yr, qtr, mo);
+  renderMoneyPosition(catTotals, yr, qtr, mo, data.savings_loan);
   renderReconCatCards(catTotals);
   renderReconTable(_reconRows);
   renderCCSpendWidget(data.by_bank || {}, yr, qtr, mo);
 }
 
-function renderMoneyPosition(totals, yr, qtr, mo) {
+function renderMoneyPosition(totals, yr, qtr, mo, sl) {
+  const zero = { actual: 0, budget: 0 };
+  const borrow = (sl && sl.borrowed) || zero;
+  const repay  = (sl && sl.repaid)   || zero;
   const inc  = totals.Income     || { actual: 0, budget: 0 };
   const exp  = totals.Expense    || { actual: 0, budget: 0 };
   const inv  = totals.Investment || { actual: 0, budget: 0 };
   const loan = totals.Loan       || { actual: 0, budget: 0 };
 
   // If nothing to show, hide the widget
-  const hasData = [inc, exp, inv, loan].some(t => t.actual || t.budget);
+  const hasData = [inc, exp, inv, loan, borrow, repay].some(t => t.actual || t.budget);
   const card = $("money-pos-card");
   card.style.display = hasData ? "" : "none";
   if (!hasData) return;
@@ -2904,24 +2933,29 @@ function renderMoneyPosition(totals, yr, qtr, mo) {
   else if (yr)    pLabel = `FY ${yr}`;
   $("mp-period-label").textContent = pLabel;
 
-  // Actuals
-  const outflowAct = exp.actual + inv.actual + loan.actual;
-  const unallocAct = inc.actual - outflowAct;
+  // Actuals (borrowing from savings adds money in; repaying savings is money out)
+  const inAct      = inc.actual + borrow.actual;
+  const outflowAct = exp.actual + inv.actual + loan.actual + repay.actual;
+  const unallocAct = inAct - outflowAct;
 
   // Budget
-  const outflowBud = exp.budget + inv.budget + loan.budget;
-  const unallocBud = inc.budget - outflowBud;
+  const inBud      = inc.budget + borrow.budget;
+  const outflowBud = exp.budget + inv.budget + loan.budget + repay.budget;
+  const unallocBud = inBud - outflowBud;
 
   // Variance: how much better/worse the actual unallocated is vs planned
   const unallocVar = unallocAct - unallocBud;
 
-  $("mp-income-val").textContent = INR(inc.actual);
-  $("mp-income-bud").textContent = INR(inc.budget);
+  $("mp-income-val").textContent = INR(inAct);
+  $("mp-income-bud").textContent = INR(inBud);
+  $("mp-income-detail").textContent = (borrow.actual || borrow.budget)
+    ? `Income ${INR(inc.actual)} | Borrowed from savings ${INR(borrow.actual)}` : "";
 
   $("mp-outflow-val").textContent = INR(outflowAct);
   $("mp-outflow-bud").textContent = INR(outflowBud);
   $("mp-outflow-detail").textContent =
-    `Exp ${INR(exp.actual)} | Loan ${INR(loan.actual)} | Inv ${INR(inv.actual)}`;
+    `Exp ${INR(exp.actual)} | Loan ${INR(loan.actual)} | Inv ${INR(inv.actual)}` +
+    ((repay.actual || repay.budget) ? ` | Savings repay ${INR(repay.actual)}` : "");
 
   $("mp-result-val").textContent = INR_SIGNED(unallocAct);
   $("mp-result-bud").textContent = INR_SIGNED(unallocBud);
@@ -3344,6 +3378,7 @@ async function loadSavings() {
   }
   try {
     const d = await api("GET", `/api/savings-loan?year=${sel.value || new Date().getFullYear()}`);
+    _slData = d;
     const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     const KIND = {borrow:"Borrow", repay:"Repay", opening:"Opening balance", owedOpening:"Opening owed"};
     $("sl-open").textContent = INR_SIGNED(d.openingFund);
@@ -3424,6 +3459,198 @@ if (window.innerWidth < 900) {
 }
 
 init();
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// DOWNLOAD EXCEL — every page gets a button that saves what the page shows now
+// (with its current filters and sort order) as an .xlsx file.
+// ═══════════════════════════════════════════════════════════════════════════════
+const SECTION_TITLES = {
+  dashboard: "Dashboard", actuals: "Actuals", budget: "Budget", planning: "Planning",
+  reconciliation: "Reconciliation", invest: "Investment Forecast", tracker: "Investment Tracker",
+  cashflow: "Cash Flow", savings: "Savings Loan",
+};
+
+function addExcelButtons() {
+  document.querySelectorAll(".section").forEach(sec => {
+    const name = sec.id.replace(/^section-/, "");
+    const header = sec.querySelector(".page-header");
+    if (!header || header.querySelector(".btn-excel")) return;
+    const btn = document.createElement("button");
+    btn.className = "btn btn-sm btn-outline-success btn-excel";
+    btn.innerHTML = '<i class="bi bi-file-earmark-excel me-1"></i>Download Excel';
+    btn.onclick = () => downloadPageExcel(name);
+    let box = [...header.children].find(c => c.tagName === "DIV");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "d-flex align-items-center gap-2";
+      [...header.children].filter(c => c.tagName !== "H4").forEach(c => box.appendChild(c));
+      header.appendChild(box);
+    }
+    box.appendChild(btn);
+  });
+}
+
+// Turns "₹1,23,456.50" or "−₹500" into a number; leaves other text alone.
+function _xlCell(cell) {
+  const inp = cell.querySelector("input:not([type=checkbox]), select, textarea");
+  const t = (inp ? inp.value : cell.innerText).replace(/[⇅▲▼]/g, "").replace(/\s+/g, " ").trim();
+  if (t === "—") return "";
+  const n = t.replace(/[₹,\s]/g, "").replace(/^[−–]/, "-").replace(/^\+/, "");
+  return t && /^-?\d+(\.\d+)?$/.test(n) ? Number(n) : t;
+}
+
+// A visible HTML table as rows of values, leaving out checkbox and Actions columns.
+function _xlTable(table) {
+  const head = table.tHead ? table.tHead.rows[table.tHead.rows.length - 1] : table.rows[0];
+  const skip = new Set();
+  let pos = 0;
+  [...(head ? head.cells : [])].forEach(c => {
+    const label = c.innerText.trim();
+    if (c.querySelector("input[type=checkbox]") || /^actions?$/i.test(label) || (!label && !c.querySelector("input,select")))
+      for (let k = 0; k < c.colSpan; k++) skip.add(pos + k);
+    pos += c.colSpan;
+  });
+  const out = [];
+  [...table.rows].forEach(tr => {
+    if (tr.offsetParent === null) return;
+    const row = [];
+    let p = 0;
+    [...tr.cells].forEach(c => {
+      const v = _xlCell(c);
+      let first = true;
+      for (let k = 0; k < c.colSpan; k++, p++) {
+        if (skip.has(p)) continue;
+        row.push(first ? v : "");
+        first = false;
+      }
+    });
+    if (row.some(v => v !== "")) out.push(row);
+  });
+  return out;
+}
+
+// Which filters are set on the page, as [label, value] rows.
+function _xlFilters(sec) {
+  const LABELS = { year: "Year", month: "Month", cat: "Category", tt: "Transaction Type", bank: "Bank",
+                   quarter: "Quarter", account: "Account", type: "Type", txn: "Transaction", sm: "Start Month" };
+  const rows = [];
+  sec.querySelectorAll(".page-header select, .filter-bar select, .page-header input[type=radio]:checked, .filter-bar input:not([type=checkbox]):not([type=radio])").forEach(el => {
+    if (el.offsetParent === null || el.closest(".modal")) return;
+    if (el.type === "radio") {
+      rows.push(["View", sec.querySelector(`label[for="${el.id}"]`)?.innerText || el.value]);
+      return;
+    }
+    if (!el.value) return;
+    const key = (el.id || "").split("-").pop();
+    const text = el.tagName === "SELECT" ? el.options[el.selectedIndex]?.text : el.value;
+    rows.push([LABELS[key] || el.id || "Filter", text]);
+  });
+  return rows;
+}
+
+function _xlSheet(wb, name, aoa, used) {
+  if (!aoa || !aoa.length) return;
+  let n = String(name || "Sheet").replace(/[\[\]:*?\/\\]/g, " ").trim().slice(0, 28) || "Sheet";
+  let base = n, i = 2;
+  while (used.has(n.toLowerCase())) n = `${base.slice(0, 25)} ${i++}`;
+  used.add(n.toLowerCase());
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = aoa[0].map((_, c) => ({ wch: Math.min(40, Math.max(10, ...aoa.map(r => String(r[c] ?? "").length + 2))) }));
+  XLSX.utils.book_append_sheet(wb, ws, n);
+}
+
+const _xlRows = (rows, cols) => [cols, ...rows.map(r => cols.map(c => {
+  const v = r[c];
+  if (c === "Amount" || c === "Units" || c === "Unit Cost") return parseFloat(v || 0) || 0;
+  if (c === "Date" && v) return String(v).split("T")[0];
+  return v ?? "";
+}))];
+
+function downloadPageExcel(name) {
+  try {
+    const sec = $(`section-${name}`);
+    const wb = XLSX.utils.book_new();
+    const used = new Set();
+    const title = SECTION_TITLES[name] || name;
+    const filters = _xlFilters(sec);
+
+    if (name === "dashboard" && _dashData) {
+      const s = _dashData.summary;
+      _xlSheet(wb, "Summary", [["Measure", "Actual", "Budget"],
+        ["Income", s.total_income, s.budget_income],
+        ["Expense", s.total_expense, s.budget_expense],
+        ["Investment", s.total_investment, s.budget_investment],
+        ["Loan", s.total_loan, ""],
+        ["Borrowed from savings", s.savings_borrowed || 0, ""],
+        ["Repaid to savings", s.savings_repaid || 0, ""],
+        ["Net savings (left over)", s.net_savings, ""]], used);
+      const d = _dashData, sl = d.savings_loan || { actual: [], budget: [] };
+      _xlSheet(wb, "By period", [["Period", "Income (A)", "Income (B)", "Expense (A)", "Expense (B)",
+        "Investment (A)", "Investment (B)", "Loan (A)", "Loan (B)", "Savings loan net (A)", "Savings loan net (B)", "Net savings (A)"],
+        ...d.periods.map((p, i) => [p, d.actuals.Income[i], d.budget.Income[i], d.actuals.Expense[i], d.budget.Expense[i],
+          d.actuals.Investment[i], d.budget.Investment[i], d.actuals.Loan[i], d.budget.Loan[i], sl.actual[i] || 0, sl.budget[i] || 0,
+          d.actuals.Income[i] - d.actuals.Expense[i] - d.actuals.Loan[i] + (sl.actual[i] || 0)])], used);
+      _xlSheet(wb, "Breakdown", [["Transaction Type", "Amount"], ...Object.entries(d.breakdown || {}).sort((a, b) => b[1] - a[1])], used);
+    } else if (name === "actuals") {
+      _xlSheet(wb, "Actuals", _xlRows(sortRows(_actualsRows, _sort.actuals.col, _sort.actuals.dir),
+        ["ID", "Date", "Month", "Year", "Quarter", "Transaction Type", "Category", "DR/CR", "Description", "Amount", "Bank", "Status", "Notes"]), used);
+    } else if (name === "budget") {
+      _xlSheet(wb, "Budget", _xlRows(sortRows(_budgetRows, _sort.budget.col, _sort.budget.dir),
+        ["ID", "Month", "Year", "Quarter", "Transaction Type", "Category", "DR/CR", "Description", "Amount", "Bank", "Notes"]), used);
+    } else if (name === "reconciliation" && _reconData) {
+      const t = _reconData.category_totals || {}, sl = _reconData.savings_loan || {};
+      const z = { actual: 0, budget: 0 };
+      const g = k => t[k] || z, b = sl.borrowed || z, r = sl.repaid || z;
+      const left = k => g("Income")[k] + b[k] - g("Expense")[k] - g("Investment")[k] - g("Loan")[k] - r[k];
+      _xlSheet(wb, "Money position", [["", "Actual", "Budget"],
+        ...["Income", "Expense", "Investment", "Loan"].map(k => [k, g(k).actual, g(k).budget]),
+        ["Borrowed from savings", b.actual, b.budget], ["Repaid to savings", r.actual, r.budget],
+        ["Left over (unallocated)", left("actual"), left("budget")]], used);
+      _xlSheet(wb, "Budget vs Actual", [["Transaction Type", "Category", "DR/CR", "Actual", "Entries", "Budget", "Budget entries", "Variance", "Variance %"],
+        ...sortRows(_reconRows, _sort.recon.col, _sort.recon.dir).map(x => [x.transaction_type, x.category, x.dr_cr, x.actual,
+          x.actual_count, x.budget, x.budget_count, x.variance, x.variance_pct ?? ""])], used);
+      const bb = Object.entries(_reconData.by_bank || {});
+      if (bb.length) _xlSheet(wb, "By bank", [["Bank", "Amount"], ...bb], used);
+    } else if (name === "cashflow") {
+      if (_cfSummary) _xlSheet(wb, "Balances", [["Bank", "Current balance", "Projected balance"],
+        ...(_cfSummary.banks || []).map(b => [b.bank, b.current_balance || 0, b.projected_balance || 0]),
+        ["Total", _cfSummary.total_current || 0, _cfSummary.total_projected || 0]], used);
+      sec.querySelectorAll(".page-body table").forEach(tb => {
+        if (tb.offsetParent !== null) _xlSheet(wb, "Entries", _xlTable(tb), used);
+      });
+    } else {
+      if (name === "savings" && _slData) {
+        const d = _slData;
+        _xlSheet(wb, "Summary", [["Savings loan", d.year], ["Opening fund", d.openingFund], ["Opening owed", d.openingOwed],
+          ["Borrowed", d.borrowed], ["Repaid", d.repaid], ["Closing fund", d.closingFund], ["You owe (closing)", d.closingOwed]], used);
+      }
+      if (name === "invest" && typeof IF_TYPES !== "undefined") {
+        const v = (id) => parseFloat($(id)?.value || 0) || 0;
+        _xlSheet(wb, "Inputs", [["Investment", "Opening balance", "Monthly", "Return % p.a.", "Duration (yrs)", "Target"],
+          ...IF_TYPES.map(t => [t.label || t.id, v(`if-${t.id}-open`), v(`if-${t.id}-monthly`), v(`if-${t.id}-rate`),
+            v(`if-${t.id}-duration`), v(`if-${t.id}-target`) || ""])], used);
+      }
+      // Save each table that is on screen.
+      sec.querySelectorAll(".page-body table").forEach((tb, i) => {
+        if (tb.offsetParent === null || tb.closest(".modal")) return;
+        const h = tb.dataset.xl || tb.closest(".if-horizon-tab")?.querySelector(".if-horizon-header span")?.innerText
+          || tb.closest(".chart-card, .card")?.querySelector("h6, h5")?.innerText?.split("—")[0];
+        _xlSheet(wb, h || `${title} ${i + 1}`, _xlTable(tb), used);
+      });
+    }
+
+    if (!wb.SheetNames.length) { toast("Nothing to download on this page yet.", "error"); return; }
+    _xlSheet(wb, "Filters", [["Page", title], ["Downloaded", new Date().toLocaleString("en-IN")],
+      ...(filters.length ? filters : [["Filters", "None (showing everything)"]])], used);
+    const tag = filters.filter(f => f[0] !== "View").map(f => f[1]).join("_").replace(/[^\w-]+/g, "-").slice(0, 40);
+    _xlsxDownload(wb, `${title.replace(/\s+/g, "_")}${tag ? "_" + tag : ""}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  } catch (e) {
+    console.error(e);
+    toast("Could not create the Excel file: " + e.message, "error");
+  }
+}
+
+addExcelButtons();
 
 // ── Added for the web version ────────────────────────────────────────────────
 function showSetupProblem(title, fix) {
@@ -4323,6 +4550,7 @@ async function loadCashFlowEntries() {
 }
 
 function renderCashFlowSummary(data) {
+  _cfSummary = data;
   const banks  = data.banks  || [];
   const totCur = data.total_current   || 0;
   const totPrj = data.total_projected || 0;
