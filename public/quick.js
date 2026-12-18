@@ -130,6 +130,7 @@ async function loadAddList() {
   const now = new Date();
   const rows = await api(`/api/actuals?year=${now.getFullYear()}&month=${now.getMonth() + 1}`);
   rows.sort((a, b) => String(b.Date).localeCompare(String(a.Date)) || Number(b.ID) - Number(a.ID));
+  state.addRows = rows;
   $('#add-list').innerHTML = rows.length
     ? rows
         .map(
@@ -174,6 +175,7 @@ async function loadMonth() {
     api(`/api/year?year=${state.year}`),
     api(`/api/savings-loan?year=${state.year}`).catch(() => null),
   ]);
+  state.data = { m, y, sl };
   renderSavings(sl);
   const hasBudget = y.months.some((r) => r.incomeBudget || r.outBudget);
   $('#copy-budget').classList.toggle('hidden', hasBudget);
@@ -182,12 +184,17 @@ async function loadMonth() {
     $('#copy-btn').textContent = `Copy ${state.year - 1} budget into ${state.year}`;
   }
   const t = m.totals;
-  const tile = (label, actual, budget, good) =>
-    `<div class="tile"><small>${label}</small><b class="${good ? 'pos' : 'neg'}">${money(actual)}</b><small>Budget ${money(budget)}</small></div>`;
+  const tile = (label, actual, budget, good, note = '') =>
+    `<div class="tile"><small>${label}</small><b class="${good ? 'pos' : 'neg'}">${money(actual)}</b><small>Budget ${money(budget)}</small>${note}</div>`;
+  // Borrowing from / repaying savings changes what's left over (not income or spend).
+  const sv = t.savingsActual || 0;
+  const svNote = sv || t.savingsBudget
+    ? `<small style="display:block">Savings loan ${sv > 0 ? '+' : ''}${money(sv)}</small>`
+    : '';
   $('#month-totals').innerHTML =
     tile('Income', t.incomeActual, t.incomeBudget, true) +
     tile('Spent', t.outActual, t.outBudget, t.outActual <= t.outBudget) +
-    tile('Left over', t.netActual, t.netBudget, t.netActual >= 0);
+    tile('Left over', t.netActual, t.netBudget, t.netActual >= 0, svNote);
 
   $('#month-lines').innerHTML = m.lines.length
     ? m.lines
@@ -224,6 +231,44 @@ function renderSavings(sl) {
     `<div class="tile"><small>Repaid</small><b class="pos">${money(r.repaid)}</b><small>${state.year}: ${money(sl.repaid)}</small></div>` +
     `<div class="tile"><small>You owe</small><b class="${r.closingOwed > 0 ? 'neg' : 'pos'}">${money(r.closingOwed)}</b><small>Fund ${money(r.closingFund)}</small></div>`;
 }
+
+// ---------- Download Excel (what the current screen shows) ----------
+$('#xl-btn').addEventListener('click', () => {
+  if (!window.XLSX) return toast('Excel tool is still loading, try again.', true);
+  const wb = XLSX.utils.book_new();
+  const add = (name, aoa) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), name);
+  const day = new Date().toISOString().slice(0, 10);
+  if (state.view === 'add') {
+    const now = new Date();
+    const cols = ['ID', 'Date', 'Transaction Type', 'Category', 'DR/CR', 'Description', 'Amount', 'Bank', 'Status', 'Notes'];
+    add('Entries', [cols, ...(state.addRows || []).map((r) => cols.map((c) => (c === 'Amount' ? Number(r[c]) || 0 : r[c] ?? '')))]);
+    XLSX.writeFile(wb, `Entries_${MONTHS[now.getMonth()]}-${now.getFullYear()}_${day}.xlsx`);
+    return;
+  }
+  const d = state.data;
+  if (!d) return toast('Nothing to download yet.', true);
+  const t = d.m.totals;
+  add('Month', [
+    ['', 'Actual', 'Budget'],
+    ['Income', t.incomeActual, t.incomeBudget],
+    ['Spent', t.outActual, t.outBudget],
+    ['Savings loan (borrowed − repaid)', t.savingsActual || 0, t.savingsBudget || 0],
+    ['Left over', t.netActual, t.netBudget],
+    [],
+    ['Transaction Type', 'Category', 'DR/CR', 'Actual', 'Budget', 'Entries'],
+    ...d.m.lines.map((l) => [l.type, l.category, l.drcr, l.actual, l.budget, l.items]),
+  ]);
+  add('Year', [
+    ['Month', 'In (B)', 'In (A)', 'Out (B)', 'Out (A)', 'Savings loan (B)', 'Savings loan (A)', 'Left over (B)', 'Left over (A)'],
+    ...d.y.months.map((r) => [MONTHS[r.month - 1], r.incomeBudget, r.incomeActual, r.outBudget, r.outActual,
+      r.savingsBudget || 0, r.savingsActual || 0,
+      r.incomeBudget - r.outBudget + (r.savingsBudget || 0), r.incomeActual - r.outActual + (r.savingsActual || 0)]),
+  ]);
+  if (d.sl && d.sl.hasData)
+    add('Savings loan', [['Month', 'Opening fund', 'Borrowed', 'Repaid', 'Closing fund', 'You owe'],
+      ...d.sl.months.map((r) => [MONTHS[r.month - 1], r.openingFund, r.borrowed, r.repaid, r.closingFund, r.closingOwed])]);
+  XLSX.writeFile(wb, `Month_${MONTHS[state.month - 1]}-${state.year}_${day}.xlsx`);
+});
 
 // ---------- Start ----------
 async function startApp() {
