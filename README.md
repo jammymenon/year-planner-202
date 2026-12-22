@@ -12,11 +12,13 @@ A personal finance tracker you can use on your phone or computer. It is the web 
 - **Investment Tracker:** portfolio by type and by instrument, optional linked Actuals entry, and sync to forecast
 - **Cash Flow:** bank balances, projected balances and transfers
 
+The sidebar groups these pages into sections you can open and close: **My Yearly Goal** (My Year), **Tracker**, **Investment** and **Loan**. **Budget** and **Cash Flow** are hidden from the menu for now. Their pages and data are still there; to bring one back, remove `hidden` from its button in `views/dashboard.html`.
+
 On a phone, the sidebar becomes a ☰ menu.
 
 **Quick Add (`/quick`)** is a simple phone screen for adding an expense in a few taps, plus a monthly budget vs actual view.
 
-**Multi-year:** every screen has a year filter. To start a new year's budget, use **Budget → Copy Year** (or the button on Quick Add's month view). It copies one year's budget lines into another year.
+**Multi-year:** every screen has a year filter. To start a new year's budget, use the button on Quick Add's month view (or **Budget → Copy Year** when Budget is shown in the menu). It copies one year's budget lines into another year.
 
 ## How it fits together
 
