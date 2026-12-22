@@ -309,6 +309,20 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
   .page-header > div { flex-wrap: wrap; gap: 8px !important; max-width: 100%; }
   .page-header .form-select { width: auto !important; flex: 1 1 40%; }
 }
+
+/* ── My Year ── */
+#year-line { display: none; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left;
+  padding: 0 2px; margin: -6px 0 14px; font-size: 13px; color: var(--muted); }
+#year-line b { color: var(--navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#year-line span { white-space: nowrap; }
+#my-theme { font-size: 24px; font-weight: bold; color: var(--navy); overflow-wrap: anywhere; }
+.goal-name { font-weight: bold; color: var(--navy); font-size: 15px; overflow-wrap: anywhere; }
+.goal-pill { font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 20px; white-space: nowrap; }
+.goal-bar { height: 8px; border-radius: 8px; background: #e2e8f0; overflow: hidden; margin: 10px 0 8px; }
+.goal-bar div { height: 100%; border-radius: 8px; }
+.my-quarter { border-top: 1px solid #edf2f7; padding: 10px 0; font-size: 14px; }
+.my-quarter summary { cursor: pointer; color: var(--navy); }
+.my-quarter summary span { color: var(--muted); font-size: 12px; margin-left: 6px; }
 </style>
 </head>
 <body>
@@ -345,6 +359,9 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
   <nav class="sidebar-nav">
     <button class="nav-item active" onclick="showSection('dashboard')" id="nav-dashboard">
       <i class="bi bi-speedometer2"></i> Dashboard
+    </button>
+    <button class="nav-item" onclick="showSection('myyear')" id="nav-myyear">
+      <i class="bi bi-flag"></i> My Year
     </button>
     <button class="nav-item" onclick="showSection('actuals')" id="nav-actuals">
       <i class="bi bi-credit-card-2-front"></i> Actuals
@@ -424,6 +441,29 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
   </div>
 </div>
 
+<!-- ──────────────────────── MY YEAR ────────────────────────────────────────── -->
+<div id="section-myyear" class="section">
+  <div class="page-header">
+    <h4><i class="bi bi-flag me-2" style="color:var(--orange)"></i>My Year</h4>
+    <div class="d-flex align-items-center gap-2">
+      <select id="my-year" class="form-select form-select-sm" style="width:110px" aria-label="Year" onchange="loadMyYear()"></select>
+    </div>
+  </div>
+  <div class="page-body" style="max-width:900px">
+    <div class="chart-card mb-4" id="my-theme-card"></div>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h6 class="mb-0">Goals</h6>
+      <button class="btn btn-navy btn-sm" id="my-add-goal" onclick="openGoalModal()"><i class="bi bi-plus-lg me-1"></i>Add goal</button>
+    </div>
+    <div class="row g-3 mb-4" id="my-goals"></div>
+    <div class="chart-card">
+      <h6 class="mb-1">Quarterly check-in</h6>
+      <div class="text-muted mb-2" style="font-size:12px">What worked, and what will you change?</div>
+      <div id="my-checkins"></div>
+    </div>
+  </div>
+</div>
+
 <!-- ──────────────────────── DASHBOARD ──────────────────────────────────────── -->
 <div id="section-dashboard" class="section active">
   <div class="page-header">
@@ -453,6 +493,7 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
     </div>
   </div>
   <div class="page-body">
+    <button type="button" id="year-line" onclick="showSection('myyear')"></button>
     <!-- KPI Cards -->
     <div class="row g-3 mb-4" id="kpi-row">
       <div class="col-md-3"><div class="kpi-card income">
@@ -1382,6 +1423,52 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
   </div>
 </div>
 
+<!-- Add / Edit goal (My Year) -->
+<div class="modal fade" id="modal-goal" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" onsubmit="event.preventDefault(); saveGoal()">
+      <div class="modal-header" style="background:#1F4E79;color:#fff">
+        <h5 class="modal-title" id="modal-goal-title">Add goal</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label" for="g-type">Kind of goal</label>
+            <select class="form-select" id="g-type" onchange="onGoalTypeChange()"></select>
+            <div class="form-text" id="g-help"></div>
+          </div>
+          <div class="col-12" id="g-track-row">
+            <label class="form-label" for="g-track">Count entries of</label>
+            <select class="form-select" id="g-track"></select>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="g-name">Name</label>
+            <input type="text" class="form-control" id="g-name" maxlength="80">
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="g-target" id="g-target-label">Target (₹)</label>
+            <input type="number" class="form-control" id="g-target" min="1" step="any" inputmode="decimal">
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="g-due">By end of</label>
+            <select class="form-select" id="g-due"></select>
+          </div>
+          <div class="col-12" id="g-saved-row">
+            <label class="form-label" for="g-saved">Done so far (₹)</label>
+            <input type="number" class="form-control" id="g-saved" min="0" step="any" inputmode="decimal">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-danger btn-sm me-auto" id="g-delete" onclick="deleteGoal()">Delete</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-navy btn-sm" id="g-save">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- Delete confirmation -->
 <div class="modal fade" id="modal-delete" tabindex="-1">
   <div class="modal-dialog modal-sm modal-dialog-centered">
@@ -1605,6 +1692,7 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
 <div id="sidebar-backdrop" onclick="document.body.classList.remove('menu-open')"></div>
 
 <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+<script src="/my-year.js"></script>
 <script>
 // ═══════════════════════════════════════════════════════════════════════════════
 // STATE
@@ -1828,6 +1916,7 @@ function populateMonthSelect(id, hasBlank) {
 // DASHBOARD
 // ═══════════════════════════════════════════════════════════════════════════════
 async function loadDashboard() {
+  loadYearLine();
   const mode = document.querySelector('input[name="mode"]:checked')?.value || "mom";
   const year = $("dash-year")?.value || "";
   const cat  = $("dash-cat")?.value  || "";
@@ -3367,6 +3456,7 @@ function showSection(name) {
   if (name === "tracker")         { loadTracker(); loadTrackerPortfolio(); }
   if (name === "cashflow")        loadCashFlow();
   if (name === "savings")         loadSavings();
+  if (name === "myyear")          loadMyYear();
 }
 
 // ── Savings loan ──────────────────────────────────────────────────────────────
@@ -3467,7 +3557,7 @@ init();
 const SECTION_TITLES = {
   dashboard: "Dashboard", actuals: "Actuals", budget: "Budget", planning: "Planning",
   reconciliation: "Reconciliation", invest: "Investment Forecast", tracker: "Investment Tracker",
-  cashflow: "Cash Flow", savings: "Savings Loan",
+  cashflow: "Cash Flow", savings: "Savings Loan", myyear: "My Year",
 };
 
 function addExcelButtons() {
@@ -3611,6 +3701,8 @@ function downloadPageExcel(name) {
           x.actual_count, x.budget, x.budget_count, x.variance, x.variance_pct ?? ""])], used);
       const bb = Object.entries(_reconData.by_bank || {});
       if (bb.length) _xlSheet(wb, "By bank", [["Bank", "Amount"], ...bb], used);
+    } else if (name === "myyear" && _myYear) {
+      myYearSheets().forEach(([sheet, rows]) => _xlSheet(wb, sheet, rows, used));
     } else if (name === "cashflow") {
       if (_cfSummary) _xlSheet(wb, "Balances", [["Bank", "Current balance", "Projected balance"],
         ...(_cfSummary.banks || []).map(b => [b.bank, b.current_balance || 0, b.projected_balance || 0]),
