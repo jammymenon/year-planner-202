@@ -97,6 +97,16 @@ Then open <http://localhost:3000>.
 - **Bank balance:** cash-flow entries (opening balances, transfers, adjustments) plus `Fully Paid` actuals for that bank (income adds, spending subtracts).
 - **Investment projection:** opening balance plus monthly contribution, growing at the annual return % over the duration set in the `Investments` tab.
 
+## Ongoing loans
+
+The **Ongoing Loans** page (Loan section) tracks bank loans. Add a loan once and the app builds its EMI schedule.
+
+- Tick EMIs as you pay them. **Mark past EMIs paid** ticks everything due before today, using the due dates.
+- **What if…** shows the effect of a part payment, a higher EMI or a new interest rate. **Apply** updates the schedule and adds a line to the loan's history.
+- Once an EMI is paid or a change applied, the loan's original terms can't be edited; use What if instead.
+- Ticking an EMI here does not add it to Actuals, and the other way round.
+- The app creates two sheet tabs for this: `Loans` (one row per loan) and `LoanSchedule` (one row per EMI). A loan typed straight into `Loans` gets its schedule when you next open the page.
+
 ## Savings loan (borrowing from your own savings)
 
 When spending runs over income and you dip into savings, the app treats it as a loan to yourself.
