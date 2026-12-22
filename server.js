@@ -88,6 +88,7 @@ const wrap = (fn) => (req, res) =>
 app.get('/api/me', (req, res) => res.json({ email: req.session.email, name: req.session.name }));
 
 // Full dashboard API (same as the original Python app).
+app.use('/api/loans', require('./lib/loan-routes'));
 app.use('/api', require('./lib/routes'));
 
 // Extra views used by the phone "Quick add" screen.

@@ -94,5 +94,34 @@
   "Target Amount",
   "Target Month",
   "Saved So Far"
+ ],
+ "Loans": [
+  "ID",
+  "Lender",
+  "Loan Type",
+  "Account Number",
+  "Principal Amount",
+  "Interest Rate (%)",
+  "Rate Type",
+  "EMI Amount",
+  "Start Date",
+  "Tenure (Months)",
+  "Notes",
+  "Changes"
+ ],
+ "LoanSchedule": [
+  "ID",
+  "Loan ID",
+  "EMI #",
+  "Due Date",
+  "Opening Balance",
+  "Rate (%)",
+  "EMI Amount",
+  "Principal",
+  "Interest",
+  "Closing Balance",
+  "Status",
+  "Paid On",
+  "Notes"
  ]
 }

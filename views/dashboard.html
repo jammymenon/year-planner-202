@@ -336,6 +336,19 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
 .my-quarter { border-top: 1px solid #edf2f7; padding: 10px 0; font-size: 14px; }
 .my-quarter summary { cursor: pointer; color: var(--navy); }
 .my-quarter summary span { color: var(--muted); font-size: 12px; margin-left: 6px; }
+
+/* ── Ongoing Loans ── */
+.ln-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 10px 14px; margin: 12px 0; }
+.ln-facts b { display: block; font-size: 14px; }
+.ln-facts span { font-size: 11px; color: var(--muted); }
+.ln-chart { position: relative; height: 230px; }
+.ln-table { max-height: 520px; overflow: auto; }
+.ln-table thead th { position: sticky; top: 0; z-index: 1; }
+.data-table tbody tr.ln-paid { background: #f0fff4; }
+.data-table tbody tr.ln-overdue { background: #fff5f5; }
+.ln-table td { white-space: nowrap; }
+.ln-table input[type=checkbox] { width: 20px; height: 20px; cursor: pointer; display: block; }
+.ln-history { font-size: 13px; margin: 0; padding-left: 18px; }
 </style>
 </head>
 <body>
@@ -413,6 +426,9 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
       Loan <i class="bi bi-chevron-down"></i>
     </button>
     <div class="nav-group" id="nav-group-loan">
+      <button class="nav-item" onclick="showSection('loans')" id="nav-loans">
+        <i class="bi bi-house-check"></i> Ongoing Loans
+      </button>
       <button class="nav-item" onclick="showSection('savings')" id="nav-savings">
         <i class="bi bi-piggy-bank"></i> Savings Loan
       </button>
@@ -427,6 +443,72 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
 
 <!-- ═══════════════════════ MAIN CONTENT ═════════════════════════════════════ -->
 <div id="content">
+
+<!-- ──────────────────────── ONGOING LOANS ──────────────────────────────────── -->
+<div id="section-loans" class="section">
+  <div class="page-header">
+    <h4><i class="bi bi-house-check me-2" style="color:var(--amber)"></i>Ongoing Loans</h4>
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-navy btn-sm" onclick="openLoanModal()"><i class="bi bi-plus-lg me-1"></i>Add loan</button>
+    </div>
+  </div>
+  <div class="page-body">
+    <div id="ln-list">
+      <div class="row g-3 mb-4" id="ln-kpis"></div>
+      <div class="row g-3" id="ln-cards"></div>
+    </div>
+    <div id="ln-detail" hidden>
+      <button class="btn btn-sm btn-link p-0 mb-2" onclick="closeLoan()"><i class="bi bi-arrow-left me-1"></i>All loans</button>
+      <div class="chart-card mb-3" id="ln-head"></div>
+      <div class="chart-card mb-3" id="ln-whatif">
+        <h6 class="mb-1">What if…</h6>
+        <div class="text-muted mb-3" style="font-size:12px">See the effect first. Nothing changes until you apply it.</div>
+        <form class="row g-2 align-items-end" onsubmit="event.preventDefault(); runWhatIf()" oninput="clearWhatIf()">
+          <div class="col-12 col-md-3">
+            <label class="form-label mb-1" for="ln-wi-type">I want to</label>
+            <select class="form-select form-select-sm" id="ln-wi-type" onchange="onWhatIfType()">
+              <option value="part">Make a part payment</option>
+              <option value="emi">Pay more every month</option>
+              <option value="rate">Change the interest rate</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label mb-1" for="ln-wi-value" id="ln-wi-label">Amount (₹)</label>
+            <input type="number" class="form-control form-control-sm" id="ln-wi-value" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="col-6 col-md-2" id="ln-wi-mode-box">
+            <label class="form-label mb-1" for="ln-wi-mode">Then</label>
+            <select class="form-select form-select-sm" id="ln-wi-mode"></select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label mb-1" for="ln-wi-date">From</label>
+            <input type="date" class="form-control form-control-sm" id="ln-wi-date">
+          </div>
+          <div class="col-6 col-md-2"><button class="btn btn-navy btn-sm w-100" id="ln-wi-go">Show effect</button></div>
+        </form>
+        <div id="ln-wi-result"></div>
+      </div>
+      <div class="row g-3 mb-3" id="ln-charts">
+        <div class="col-lg-6"><div class="chart-card"><h6>Balance over time</h6><div class="ln-chart"><canvas id="ln-chart-balance"></canvas></div></div></div>
+        <div class="col-lg-6"><div class="chart-card"><h6>Principal and interest by year</h6><div class="ln-chart"><canvas id="ln-chart-split"></canvas></div></div></div>
+      </div>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <h6 class="mb-0">Repayment schedule</h6>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-outline-secondary" id="ln-pay-past" onclick="payPastEmis()"></button>
+          <select class="form-select form-select-sm" id="ln-filter" style="width:auto" aria-label="Show EMIs" onchange="renderSchedule()">
+            <option value="unpaid">Unpaid</option><option value="paid">Paid</option><option value="all">All EMIs</option>
+          </select>
+        </div>
+      </div>
+      <div class="data-table"><div class="ln-table">
+        <table><thead><tr><th>Paid</th><th>#</th><th>Due</th><th class="text-end">EMI</th><th class="text-end">Principal</th>
+          <th class="text-end">Interest</th><th class="text-end">Balance after</th><th>Paid on</th></tr></thead>
+          <tbody id="ln-schedule"></tbody></table>
+      </div></div>
+    </div>
+  </div>
+</div>
 
 <!-- ──────────────────────── SAVINGS LOAN ───────────────────────────────────── -->
 <div id="section-savings" class="section">
@@ -1499,6 +1581,71 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
   </div>
 </div>
 
+<!-- Add / Edit Loan -->
+<div class="modal fade" id="modal-loan" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" onsubmit="event.preventDefault(); saveLoan()">
+      <div class="modal-header" style="background:#1F4E79;color:#fff">
+        <h5 class="modal-title" id="modal-loan-title">Add loan</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label" for="ln-lender">Lender or loan name</label>
+            <input type="text" class="form-control" id="ln-lender" maxlength="100" placeholder="e.g. HDFC home loan" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="ln-type">Loan type</label>
+            <select class="form-select" id="ln-type"></select>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="ln-rate-type">Rate type</label>
+            <select class="form-select" id="ln-rate-type"><option>Fixed</option><option>Floating</option></select>
+          </div>
+          <div class="col-12" id="ln-terms-note" style="font-size:13px">
+            EMIs are already paid or changed on this loan, so its amount, rate and dates can't be edited here. Use <b>What if…</b> to change the rate or EMI.
+          </div>
+          <div class="col-6 ln-term">
+            <label class="form-label" for="ln-principal">Loan amount (₹)</label>
+            <input type="number" class="form-control" id="ln-principal" min="1" step="any" inputmode="decimal" oninput="showAutoEmi()">
+          </div>
+          <div class="col-6 ln-term">
+            <label class="form-label" for="ln-rate">Interest (% a year)</label>
+            <input type="number" class="form-control" id="ln-rate" min="0" max="100" step="any" inputmode="decimal" oninput="showAutoEmi()">
+          </div>
+          <div class="col-6 ln-term">
+            <label class="form-label" for="ln-tenure">Number of EMIs</label>
+            <input type="number" class="form-control" id="ln-tenure" min="1" max="600" step="1" inputmode="numeric" oninput="showAutoEmi()">
+          </div>
+          <div class="col-6 ln-term">
+            <label class="form-label" for="ln-emi">EMI (₹)</label>
+            <input type="number" class="form-control" id="ln-emi" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="col-12 ln-term">
+            <label class="form-label" for="ln-start">Start date</label>
+            <input type="date" class="form-control" id="ln-start">
+            <div class="form-text">The first EMI is due one month later. For a loan already running, enter today's balance, the EMIs left, and the date of the last EMI you paid.</div>
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="ln-account">Account number</label>
+            <input type="text" class="form-control" id="ln-account" maxlength="60" placeholder="Optional">
+          </div>
+          <div class="col-6">
+            <label class="form-label" for="ln-notes">Notes</label>
+            <input type="text" class="form-control" id="ln-notes" maxlength="300" placeholder="Optional">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-danger btn-sm me-auto" id="ln-delete" onclick="deleteLoan()">Delete</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-navy btn-sm" id="ln-save">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- Delete confirmation -->
 <div class="modal fade" id="modal-delete" tabindex="-1">
   <div class="modal-dialog modal-sm modal-dialog-centered">
@@ -1723,6 +1870,7 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
 
 <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
 <script src="/my-year.js"></script>
+<script src="/loans.js"></script>
 <script>
 // ═══════════════════════════════════════════════════════════════════════════════
 // STATE
@@ -3502,6 +3650,7 @@ function showSection(name) {
   if (name === "reconciliation")  loadReconciliation();
   if (name === "tracker")         { loadTracker(); loadTrackerPortfolio(); }
   if (name === "cashflow")        loadCashFlow();
+  if (name === "loans")           loadLoans();
   if (name === "savings")         loadSavings();
   if (name === "myyear")          loadMyYear();
 }
@@ -3604,7 +3753,7 @@ init();
 const SECTION_TITLES = {
   dashboard: "Dashboard", actuals: "Actuals", budget: "Budget", planning: "Planning",
   reconciliation: "Reconciliation", invest: "Investment Forecast", tracker: "Investment Tracker",
-  cashflow: "Cash Flow", savings: "Savings Loan", myyear: "My Yearly Goal",
+  cashflow: "Cash Flow", loans: "Ongoing Loans", savings: "Savings Loan", myyear: "My Yearly Goal",
 };
 
 function addExcelButtons() {
@@ -3750,6 +3899,8 @@ function downloadPageExcel(name) {
       if (bb.length) _xlSheet(wb, "By bank", [["Bank", "Amount"], ...bb], used);
     } else if (name === "myyear" && _myYear) {
       myYearSheets().forEach(([sheet, rows]) => _xlSheet(wb, sheet, rows, used));
+    } else if (name === "loans" && _loans) {
+      loanSheets().forEach(([sheet, rows]) => _xlSheet(wb, sheet, rows, used));
     } else if (name === "cashflow") {
       if (_cfSummary) _xlSheet(wb, "Balances", [["Bank", "Current balance", "Projected balance"],
         ...(_cfSummary.banks || []).map(b => [b.bank, b.current_balance || 0, b.projected_balance || 0]),
