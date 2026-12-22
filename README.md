@@ -6,6 +6,7 @@ A personal finance tracker you can use on your phone or computer. It is the web 
 - **Dashboard:** KPI cards, actual vs budget bars, spend donut, and a savings trend, with MoM, QoQ and YoY views
 - **Actuals** and **Budget:** filters, add, edit, delete, bulk delete, sorting, Excel upload/template and batch entry
 - **Planning:** recurring entries across a month range
+- **My Year:** your theme for the year, up to five goals with progress, and a short check-in each quarter
 - **Reconciliation:** money position, category cards, credit-card spend, variance table and a detail view
 - **Investment Forecast:** 10/20/30-year horizons, maturity view and a growth chart. Inputs save to the sheet automatically
 - **Investment Tracker:** portfolio by type and by instrument, optional linked Actuals entry, and sync to forecast
@@ -25,7 +26,7 @@ Phone or PC browser ──► Node.js app on Render ──► Google Sheet in yo
 
 - Sign-in: "Sign in with Google", allowed only for the email in `ALLOWED_EMAIL`.
 - The app reaches the sheet through a Google **service account** (a robot Google account). You share the sheet with it, the same way you'd share with a person.
-- The sheet's tabs and columns: `Actuals`, `Budget`, `Attributes`, `Investments`, `InvestTracker`, `CashFlow`. If a tab is missing, the app creates it with the right headers when it starts.
+- The sheet's tabs and columns: `Actuals`, `Budget`, `Attributes`, `Investments`, `InvestTracker`, `CashFlow`, `MyYear`, `Goals`. If a tab is missing, the app creates it with the right headers when it starts.
 - To add a transaction type, bank, status or investment type, type it into the `Attributes` tab. The app picks it up within about 15 seconds.
 
 ## One-time setup (about 20 minutes)
@@ -107,3 +108,19 @@ On start-up it adds these types to the Attributes tab (category **Savings Loan**
 These are not counted as income or expense, so budget vs actual stays honest. The dashboard's
 **Savings Loan** page shows opening fund, borrowed, repaid, what you owe and the fund balance,
 month by month. Each year starts from the previous year's closing figures automatically.
+
+## My Year (theme and goals)
+
+Each year has its own theme, up to five goals, and a note per quarter. The Dashboard shows one line
+with the theme and how many goals are on track; tap it to open the page.
+
+| Kind of goal | What counts as progress |
+|---|---|
+| Invest | Paid Actuals in the Investment category (all, or one type) |
+| Pay down a loan | Paid Actuals in the Loan category (all, or one type). EMIs include interest |
+| Pay back my savings | Paid **Repay Savings** entries |
+| Keep spending under a limit | Paid Actuals in the Expense category (all, or one type) |
+| Something else | The amount you type in yourself |
+
+Entries marked **Yet to be Paid** are shown as planned and don't count until you mark them paid.
+A goal is **behind** when less than an even monthly share has been done by the end of last month.

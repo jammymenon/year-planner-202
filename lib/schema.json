@@ -74,5 +74,25 @@
   "Amount",
   "Type",
   "Notes"
+ ],
+ "MyYear": [
+  "ID",
+  "Year",
+  "Theme",
+  "Why",
+  "Q1 Check-in",
+  "Q2 Check-in",
+  "Q3 Check-in",
+  "Q4 Check-in"
+ ],
+ "Goals": [
+  "ID",
+  "Year",
+  "Goal",
+  "Type",
+  "Counts Entries Of",
+  "Target Amount",
+  "Target Month",
+  "Saved So Far"
  ]
 }
