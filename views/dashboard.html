@@ -128,6 +128,7 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
 .badge-Expense    { background: #f8d7da; color: #721c24; }
 .badge-Investment { background: #cce5ff; color: #004085; }
 .badge-Loan       { background: #fff3cd; color: #856404; }
+.badge-cat.badge-Savings { background: #F5EEF8; color: #5B2C6F; }
 .badge-cat { padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
 .badge-CR { background: #d4edda; color: #155724; padding: 2px 7px; border-radius: 3px; font-size: 11px; font-weight: 700; }
 .badge-DR { background: #f8d7da; color: #721c24; padding: 2px 7px; border-radius: 3px; font-size: 11px; font-weight: 700; }
@@ -888,6 +889,7 @@ body { font-family: Arial, sans-serif; background: var(--bg); color: var(--text)
         <option value="">All Categories</option>
         <option>Income</option><option>Expense</option>
         <option>Investment</option><option>Loan</option>
+        <option>Savings Loan</option>
       </select>
       <select id="r-filter-bank" onchange="loadReconciliation()" class="form-select form-select-sm" style="width:120px">
         <option value="">All Banks</option>
@@ -3321,7 +3323,7 @@ function renderReconTable(rows) {
   rows.forEach(r => {
     const cat   = r.category || "";
     const drcr  = r.dr_cr   || "";
-    const isPositiveGood = (cat === "Income");
+    const isPositiveGood = (cat === "Income" || savingsKind(r.transaction_type) === "repay");
     const v     = r.variance;
     const vSign = v >= 0 ? "+" : "";
     const vCls  = v === 0 ? "var-zero" : (isPositiveGood ? (v > 0 ? "var-pos" : "var-neg") : (v < 0 ? "var-pos" : "var-neg"));
@@ -3346,14 +3348,19 @@ function renderReconTable(rows) {
   });
 
   // ── Summary footer rows  (Income CR vs Outflows DR vs Net) ──────────────────
-  const crRows = rows.filter(r => r.dr_cr === "CR");
-  const drRows = rows.filter(r => r.dr_cr === "DR");
+  // Borrowing/repaying savings is not income or spend, but it does change the net position.
+  const slRows = rows.filter(r => savingsKind(r.transaction_type));
+  const slSum  = k => slRows.reduce((s,r) => s + (savingsKind(r.transaction_type) === "repay" ? -r[k] : r[k]), 0);
+  const slAct  = slSum("actual");
+  const slBud  = slSum("budget");
+  const crRows = rows.filter(r => r.dr_cr === "CR" && !slRows.includes(r));
+  const drRows = rows.filter(r => r.dr_cr === "DR" && !slRows.includes(r));
   const crAct  = crRows.reduce((s,r) => s + r.actual, 0);
   const crBud  = crRows.reduce((s,r) => s + r.budget, 0);
   const drAct  = drRows.reduce((s,r) => s + r.actual, 0);
   const drBud  = drRows.reduce((s,r) => s + r.budget, 0);
-  const netAct = crAct - drAct;
-  const netBud = crBud - drBud;
+  const netAct = crAct - drAct + slAct;
+  const netBud = crBud - drBud + slBud;
   const netVar = netAct - netBud;
 
   const rowStyle   = "font-weight:bold;font-size:12px;border-top:2px solid #e2e8f0";
@@ -3386,6 +3393,13 @@ function renderReconTable(rows) {
     </td>
     <td colspan="3"></td>
   </tr>
+  ${slRows.length ? `<tr style="${rowStyle};background:#F5EEF8">
+    <td colspan="3" style="color:#5B2C6F"><i class="bi bi-piggy-bank me-1"></i>Savings Loan (borrowed − repaid)</td>
+    <td class="amount-inr" style="text-align:right">${INR_SIGNED(slBud)}</td>
+    <td class="amount-inr" style="text-align:right">${INR_SIGNED(slAct)}</td>
+    <td class="amount-inr" style="text-align:right">${slAct-slBud>=0?"+":""}${INR_SIGNED(slAct-slBud)}</td>
+    <td colspan="3"></td>
+  </tr>` : ""}
   <tr style="${netBg};font-weight:bold;font-size:13px">
     <td colspan="3">${netAct >= 0 ? "✔ NET POSITION (Unallocated)" : "⚠ NET POSITION (Over-allocated)"}</td>
     <td class="amount-inr" style="text-align:right">${INR_SIGNED(netBud)}</td>
@@ -3490,59 +3504,50 @@ function renderDetailActuals(rows) {
   }).join("");
 }
 
+// Swaps the detail card for the add/edit form, then brings the card back when the form closes.
+// After a save the card shows the new values; after Cancel it comes back as it was.
+function openFormFromRecon(formId, postSave, openForm) {
+  const card = $("modal-recon-detail"), form = $(formId);
+  const show = () => bootstrap.Modal.getOrCreateInstance(card).show();
+  let refreshed = null;
+  bootstrap.Modal.getOrCreateInstance(card).hide();
+  if (card.classList.contains("show")) return; // still opening, so Bootstrap ignored hide()
+  card.addEventListener("hidden.bs.modal", () => {
+    window[postSave] = () => {
+      refreshed = Promise.all([loadReconciliation(), refreshReconDetail()])
+        .catch(e => toast("Saved, but could not refresh: " + e.message, "error"));
+      bootstrap.Modal.getOrCreateInstance(form).hide();
+    };
+    form.addEventListener("hidden.bs.modal", async () => {
+      window[postSave] = null; // a cancelled form must not affect later saves on other pages
+      await refreshed;
+      show();
+    }, { once: true });
+    openForm();
+  }, { once: true });
+}
+
 function openBudgetFromRecon() {
   const { tt, year, month } = reconDetailState;
-  bootstrap.Modal.getOrCreateInstance($("modal-recon-detail")).hide();
-  setTimeout(() => {
+  openFormFromRecon("modal-budget", "_postSaveBudget", () => {
     openBudgetModal();
     if (tt) { $("b-tt").value = tt; onBudgetTTChange(); }
     if (month) $("b-month").value = month;
     if (year)  $("b-year").value  = year;
-    // After save, refresh recon detail
-    const origSave = window._origSaveBudget;
-    window._postSaveBudget = async () => {
-      await loadReconciliation();
-      bootstrap.Modal.getOrCreateInstance($("modal-budget")).hide();
-      await openReconDetail(reconDetailState.tt);
-    };
-    modalBudget().show();
-  }, 350);
+  });
 }
 
 function openActualFromRecon() {
   const { tt, year, month } = reconDetailState;
-  bootstrap.Modal.getOrCreateInstance($("modal-recon-detail")).hide();
-  setTimeout(() => {
+  openFormFromRecon("modal-actual", "_postSaveActual", () => {
     openActualModal();
     if (tt) { $("a-tt").value = tt; onActualTTChange(); }
     if (month && year) $("a-date").value = `${year}-${String(month).padStart(2,"0")}-01`;
-    window._postSaveActual = async () => {
-      await loadReconciliation();
-      bootstrap.Modal.getOrCreateInstance($("modal-actual")).hide();
-      await openReconDetail(reconDetailState.tt);
-    };
-    modalActual().show();
-  }, 350);
+  });
 }
 
-function editBudgetInDetail(r) {
-  editBudget(r);
-  // override post-save to refresh the detail modal
-  window._postSaveBudget = async () => {
-    bootstrap.Modal.getOrCreateInstance($("modal-budget")).hide();
-    await loadReconciliation();
-    await refreshReconDetail();
-  };
-}
-
-function editActualInDetail(r) {
-  editActual(r);
-  window._postSaveActual = async () => {
-    bootstrap.Modal.getOrCreateInstance($("modal-actual")).hide();
-    await loadReconciliation();
-    await refreshReconDetail();
-  };
-}
+const editBudgetInDetail = r => openFormFromRecon("modal-budget", "_postSaveBudget", () => editBudget(r));
+const editActualInDetail = r => openFormFromRecon("modal-actual", "_postSaveActual", () => editActual(r));
 
 async function deleteInDetail(type, id) {
   if (!confirm("Delete this entry?")) return;
