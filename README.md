@@ -120,6 +120,7 @@ On start-up it adds these types to the Attributes tab (category **Savings Loan**
 These are not counted as income or expense, so budget vs actual stays honest. The dashboard's
 **Savings Loan** page shows opening fund, borrowed, repaid, what you owe and the fund balance,
 month by month. Each year starts from the previous year's closing figures automatically.
+In **Reconciliation**, borrow and repay entries are listed as their own rows with a separate subtotal.
 
 ## My Year (theme and goals)
 
